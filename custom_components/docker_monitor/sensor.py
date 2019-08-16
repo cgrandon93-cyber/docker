@@ -38,6 +38,7 @@ from .const import (
     CONF_MONITOR_CONTAINER_MEMORY_USAGE,
     CONF_MONITOR_CONTAINER_NETWORK_TOTAL_DOWN,
     CONF_MONITOR_CONTAINER_NETWORK_TOTAL_UP,
+    CONF_MONITOR_CONTAINER_STATE,
     CONF_MONITOR_CONTAINER_STATUS,
     CONF_MONITOR_CONTAINER_UPTIME,
     CONF_MONITOR_UTILISATION_CONDITIONS,
@@ -189,6 +190,7 @@ class DockerContainerSensor(Entity):
 
         self._state = None
         self._available = False
+        self._running = None
         self._attributes = {
             ATTR_ATTRIBUTION: CONF_ATTRIBUTION
         }
@@ -201,8 +203,8 @@ class DockerContainerSensor(Entity):
     @property
     def icon(self):
         """Icon to use in the frontend, if any."""
-        if self._var_id == CONF_MONITOR_CONTAINER_STATUS:
-            if self._state == 'running':
+        if self._var_id in [CONF_MONITOR_CONTAINER_STATE, CONF_MONITOR_CONTAINER_STATUS]:
+            if self._running:
                 return 'mdi:checkbox-marked-circle-outline'
             else:
                 return 'mdi:checkbox-blank-circle-outline'
@@ -247,7 +249,7 @@ class DockerContainerSensor(Entity):
     def event_callback(self):
         """Update callback."""
 
-        _LOGGER.info("Sensor {} event".format(self._name))
+        _LOGGER.info("Sensor %s event %s", self._name, self._var_id)
 
         info = None
         stats = None
@@ -262,6 +264,10 @@ class DockerContainerSensor(Entity):
 
                 if self._var_id == CONF_MONITOR_CONTAINER_STATUS:
                     state = info.get(CONTAINER_INFO_STATUS)
+                    self._running = info.get(CONTAINER_INFO_STATUS) in ("running", "paused")
+                elif self._var_id == CONF_MONITOR_CONTAINER_STATE:
+                    state = info.get(CONF_MONITOR_CONTAINER_STATE)
+                    self._running = info.get(CONTAINER_INFO_STATUS) in ("running", "paused")
                 else:
                     if info[CONTAINER_INFO_STATUS] == 'running':
                         # Info
