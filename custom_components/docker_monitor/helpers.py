@@ -201,6 +201,10 @@ class ContainerData:
                 parser.parse(self._container.attrs['Created']),
             CONTAINER_INFO_STARTED:
                 parser.parse(self._container.attrs['State']['StartedAt']),
+            CONTAINER_INFO_ENDED:
+                parser.parse(self._container.attrs['State']['FinishedAt']),
+            CONTAINER_INFO_EXITCODE:
+                self._container.attrs['State']['ExitCode'],
             CONTAINER_INFO_NETWORKMODE:
                 self._container.attrs['HostConfig']['NetworkMode'] == 'host',
             CONTAINER_INFO_ENDED:
