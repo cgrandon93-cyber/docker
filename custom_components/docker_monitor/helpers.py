@@ -8,6 +8,9 @@ from .const import (
     CONTAINER_INFO_IMAGE,
     CONTAINER_INFO_NETWORKMODE,
     CONTAINER_INFO_STARTED,
+    CONTAINER_INFO_ENDED,
+    CONTAINER_INFO_EXITCODE,
+    CONTAINER_INFO_STATE,
     CONTAINER_INFO_STATUS,
     EVENT_INFO_CONTAINER,
     EVENT_INFO_ID,
@@ -199,8 +202,25 @@ class ContainerData:
             CONTAINER_INFO_STARTED:
                 parser.parse(self._container.attrs['State']['StartedAt']),
             CONTAINER_INFO_NETWORKMODE:
-                self._container.attrs['HostConfig']['NetworkMode'] == 'host'
+                self._container.attrs['HostConfig']['NetworkMode'] == 'host',
+            CONTAINER_INFO_ENDED:
+                parser.parse(self._container.attrs['State']['FinishedAt']),
+            CONTAINER_INFO_EXITCODE:
+                self._container.attrs['State']['ExitCode'],
         }
+
+        if info[CONTAINER_INFO_STATUS] == 'running':
+            info[CONTAINER_INFO_STATE] = 'Up {}'.format(self.__calcdockerformat(info[CONTAINER_INFO_STARTED]))
+        elif info[CONTAINER_INFO_STATUS] == 'exited':
+            info[CONTAINER_INFO_STATE] = 'Exited ({}) {} ago'.format(info[CONTAINER_INFO_EXITCODE], self.__calcdockerformat(info[CONTAINER_INFO_ENDED]))
+        elif info[CONTAINER_INFO_STATUS] == 'created':
+            info[CONTAINER_INFO_STATE] = 'Created {} ago'.format(self.__calcdockerformat(info[CONTAINER_INFO_CREATED]))
+        elif info[CONTAINER_INFO_STATUS] == 'restarting':
+            info[CONTAINER_INFO_STATE] = 'Restarting'
+        elif info[CONTAINER_INFO_STATUS] == 'paused':
+            info[CONTAINER_INFO_STATE] = 'Up {} (Paused)'.format(self.__calcdockerformat(info[CONTAINER_INFO_STARTED]))
+        else:
+            info[CONTAINER_INFO_STATE] = 'None ({})'.format(info[CONTAINER_INFO_STATUS])
 
         return info
 
@@ -243,6 +263,41 @@ class ContainerData:
     def _notify(self):
         for callback in self._subscribers:
             callback()
+
+    def __calcdockerformat(self, dt):
+        """Calculate datetime to Docker format."""
+        from datetime import datetime, timezone
+
+        if dt is None:
+            return 'None'
+
+        delta = round((datetime.now(timezone.utc) - dt).total_seconds())
+
+        if delta < (2 * 60):
+            return '{} seconds'.format(delta)
+        elif delta < (2 * 3600):
+            return '{} minutes'.format(round(delta / 60))
+        elif delta < (2 * 86400):
+            return '{} hours'.format(round(delta / 3600))
+        elif delta < (2 * 86400 * 30):
+            return '{} days'.format(round(delta / 86400))
+        elif delta < (2 * 86400 * 365):
+            return '{} months'.format(round(delta / (86400 * 30)))
+        else:
+            return '{} years'.format(round(delta / (86400 * 365)))
+
+        if delta.years > 1:
+            return '{} years'.format(delta.years)
+        elif delta.months > 1:
+            return '{} months'.format(delta.months)
+        elif delta.days > 1:
+            return '{} days'.format(delta.days)
+        elif delta.hours > 1:
+            return '{} hours'.format(delta.hours + (delta.days * 24))
+        elif delta.minutes > 1:
+            return '{} minutes'.format(delta.minutes + (delta.hours * 60))
+
+        return '{} seconds'.format(delta.seconds)
 
 
 class DockerContainerStats(threading.Thread):
@@ -301,7 +356,7 @@ class DockerContainerStats(threading.Thread):
 
                     container.set_stats(stats)
             except Exception as ex:
-                _LOGGER.info("Cannot get docker container")
+                _LOGGER.error("Cannot get docker container", exc_info=True)
                 _LOGGER.debug("Request exception: {}".format(ex))
 
             # Wait before read
@@ -385,3 +440,4 @@ class DockerContainerStats(threading.Thread):
         self._old[name] = old
 
         return stats
+
