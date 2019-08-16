@@ -17,7 +17,9 @@ from .const import (
     VERSION_INFO_ARCHITECTURE,
     VERSION_INFO_KERNEL,
     VERSION_INFO_OS,
-    VERSION_INFO_VERSION
+    VERSION_INFO_VERSION,
+    DOCKER_CONTAINER_ACTIVE,
+    DOCKER_CONTAINER_ALL
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -55,10 +57,10 @@ class DockerMonitorApi:
             self._stats_listener.shutdown()
         self._client.close()
 
-    def get_containers(self):
+    def get_containers(self, all=True):
         try:
             containers = [container.name
-                          for container in self._client.containers.list(all=True) or []]
+                          for container in self._client.containers.list(all=all) or []]
         except Exception as e:
             _LOGGER.info("Cannot get docker containers")
             _LOGGER.debug("Request exception: {}".format(e))
@@ -81,6 +83,8 @@ class DockerMonitorApi:
                 VERSION_INFO_OS: raw_stats.get('Os', None),
                 VERSION_INFO_ARCHITECTURE: raw_stats.get('Arch', None),
                 VERSION_INFO_KERNEL: raw_stats.get('KernelVersion', None),
+                DOCKER_CONTAINER_ACTIVE: len(self.get_containers(False)),
+                DOCKER_CONTAINER_ALL: len(self.get_containers()),
             }
         except Exception as e:
             _LOGGER.info("Cannot get docker daemon info")

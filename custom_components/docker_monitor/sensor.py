@@ -42,6 +42,8 @@ from .const import (
     CONF_MONITOR_CONTAINER_UPTIME,
     CONF_MONITOR_UTILISATION_CONDITIONS,
     CONF_MONITOR_UTILISATION_VERSION,
+    CONF_MONITOR_UTILISATION_CONTAINER_ACTIVE,
+    CONF_MONITOR_UTILISATION_CONTAINER_ALL,
     CONTAINER_INFO,
     CONTAINER_INFO_CREATED,
     CONTAINER_INFO_ID,
@@ -54,7 +56,9 @@ from .const import (
     VERSION_INFO_ARCHITECTURE,
     VERSION_INFO_KERNEL,
     VERSION_INFO_OS,
-    VERSION_INFO_VERSION
+    VERSION_INFO_VERSION,
+    DOCKER_CONTAINER_ACTIVE,
+    DOCKER_CONTAINER_ALL
 )
 
 VERSION = '0.1.0-b0'
@@ -161,6 +165,10 @@ class DockerUtilSensor(Entity):
                         VERSION_INFO_OS, None)
                     self._attributes[ATTR_VERSION_ARCH] = version.get(
                         VERSION_INFO_ARCHITECTURE, None)
+                elif self._var_id == CONF_MONITOR_UTILISATION_CONTAINER_ACTIVE:
+                    self._state = version.get(DOCKER_CONTAINER_ACTIVE, None)
+                elif self._var_id == CONF_MONITOR_UTILISATION_CONTAINER_ALL:
+                    self._state = version.get(DOCKER_CONTAINER_ALL, None)
             else:
                 self._state = None
                 self._attributes = None
