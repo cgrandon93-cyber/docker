@@ -8,6 +8,9 @@ from .const import (
     CONTAINER_INFO_IMAGE,
     CONTAINER_INFO_NETWORKMODE,
     CONTAINER_INFO_STARTED,
+    CONTAINER_INFO_ENDED,
+    CONTAINER_INFO_EXITCODE,
+    CONTAINER_INFO_STATE,
     CONTAINER_INFO_STATUS,
     EVENT_INFO_CONTAINER,
     EVENT_INFO_ID,
@@ -198,9 +201,30 @@ class ContainerData:
                 parser.parse(self._container.attrs['Created']),
             CONTAINER_INFO_STARTED:
                 parser.parse(self._container.attrs['State']['StartedAt']),
+            CONTAINER_INFO_ENDED:
+                parser.parse(self._container.attrs['State']['FinishedAt']),
+            CONTAINER_INFO_EXITCODE:
+                self._container.attrs['State']['ExitCode'],
             CONTAINER_INFO_NETWORKMODE:
-                self._container.attrs['HostConfig']['NetworkMode'] == 'host'
+                self._container.attrs['HostConfig']['NetworkMode'] == 'host',
+            CONTAINER_INFO_ENDED:
+                parser.parse(self._container.attrs['State']['FinishedAt']),
+            CONTAINER_INFO_EXITCODE:
+                self._container.attrs['State']['ExitCode'],
         }
+
+        if info[CONTAINER_INFO_STATUS] == 'running':
+            info[CONTAINER_INFO_STATE] = 'Up {}'.format(self.__calcdockerformat(info[CONTAINER_INFO_STARTED]))
+        elif info[CONTAINER_INFO_STATUS] == 'exited':
+            info[CONTAINER_INFO_STATE] = 'Exited ({}) {} ago'.format(info[CONTAINER_INFO_EXITCODE], self.__calcdockerformat(info[CONTAINER_INFO_ENDED]))
+        elif info[CONTAINER_INFO_STATUS] == 'created':
+            info[CONTAINER_INFO_STATE] = 'Created {} ago'.format(self.__calcdockerformat(info[CONTAINER_INFO_CREATED]))
+        elif info[CONTAINER_INFO_STATUS] == 'restarting':
+            info[CONTAINER_INFO_STATE] = 'Restarting'
+        elif info[CONTAINER_INFO_STATUS] == 'paused':
+            info[CONTAINER_INFO_STATE] = 'Up {} (Paused)'.format(self.__calcdockerformat(info[CONTAINER_INFO_STARTED]))
+        else:
+            info[CONTAINER_INFO_STATE] = 'None ({})'.format(info[CONTAINER_INFO_STATUS])
 
         return info
 
@@ -244,6 +268,29 @@ class ContainerData:
         for callback in self._subscribers:
             callback()
 
+    def __calcdockerformat(self, dt):
+        """Calculate datetime to Docker format."""
+        from datetime import datetime, timezone
+
+        if dt is None:
+            return 'None'
+
+        delta = round((datetime.now(timezone.utc) - dt).total_seconds())
+
+        if delta < (2 * 60):
+            return '{} seconds'.format(delta)
+        elif delta < (2 * 3600):
+            return '{} minutes'.format(round(delta / 60))
+        elif delta < (2 * 86400):
+            return '{} hours'.format(round(delta / 3600))
+        elif delta < (2 * 86400 * 7):
+            return '{} days'.format(round(delta / 86400))
+        elif delta < (2 * 86400 * 30):
+            return '{} weeks'.format(round(delta / 86400 * 7))
+        elif delta < (2 * 86400 * 365):
+            return '{} months'.format(round(delta / (86400 * 30)))
+        else:
+            return '{} years'.format(round(delta / (86400 * 365)))
 
 class DockerContainerStats(threading.Thread):
     """Docker monitor container stats listener thread."""
@@ -301,7 +348,7 @@ class DockerContainerStats(threading.Thread):
 
                     container.set_stats(stats)
             except Exception as ex:
-                _LOGGER.info("Cannot get docker container")
+                _LOGGER.error("Cannot get docker container", exc_info=True)
                 _LOGGER.debug("Request exception: {}".format(ex))
 
             # Wait before read
@@ -385,3 +432,4 @@ class DockerContainerStats(threading.Thread):
         self._old[name] = old
 
         return stats
+
