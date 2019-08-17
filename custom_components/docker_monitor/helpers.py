@@ -283,26 +283,14 @@ class ContainerData:
             return '{} minutes'.format(round(delta / 60))
         elif delta < (2 * 86400):
             return '{} hours'.format(round(delta / 3600))
-        elif delta < (2 * 86400 * 30):
+        elif delta < (2 * 86400 * 7):
             return '{} days'.format(round(delta / 86400))
+        elif delta < (2 * 86400 * 30):
+            return '{} weeks'.format(round(delta / 86400 * 7))
         elif delta < (2 * 86400 * 365):
             return '{} months'.format(round(delta / (86400 * 30)))
         else:
             return '{} years'.format(round(delta / (86400 * 365)))
-
-        if delta.years > 1:
-            return '{} years'.format(delta.years)
-        elif delta.months > 1:
-            return '{} months'.format(delta.months)
-        elif delta.days > 1:
-            return '{} days'.format(delta.days)
-        elif delta.hours > 1:
-            return '{} hours'.format(delta.hours + (delta.days * 24))
-        elif delta.minutes > 1:
-            return '{} minutes'.format(delta.minutes + (delta.hours * 60))
-
-        return '{} seconds'.format(delta.seconds)
-
 
 class DockerContainerStats(threading.Thread):
     """Docker monitor container stats listener thread."""
